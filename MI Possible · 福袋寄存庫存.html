@@ -1,0 +1,713 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MI 福袋 · 卡牌庫存與後台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#171A21; --body:#39404C; --muted:#7C8494; --faint:#AEB5C1;
+  --page:#EAEDF1; --panel:#FFFFFF; --rule:#DCE1E8; --rule2:#EDF0F4;
+  --brand:#3B4CCA; --gold:#E0A500; --instock:#1F9D6B; --out:#C6413F;
+  --shadow:0 1px 2px rgba(20,25,40,.05),0 8px 24px rgba(20,25,40,.06);
+}
+*{box-sizing:border-box} html,body{margin:0}
+body{background:var(--page); color:var(--body); font-family:"Inter",system-ui,"PingFang HK","Microsoft JhengHei",sans-serif; font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased}
+.wrap{max-width:1200px; margin:0 auto; padding:26px 20px 64px}
+.mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace; font-variant-numeric:tabular-nums}
+
+.mast{display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; padding-bottom:16px; border-bottom:2px solid var(--ink)}
+.mast h1{font-family:"Space Grotesk",sans-serif; font-weight:700; font-size:25px; color:var(--ink); margin:0; letter-spacing:-.01em}
+.mast .kicker{font-family:"IBM Plex Mono",monospace; font-size:11px; letter-spacing:.18em; text-transform:uppercase; color:var(--brand); margin:0 0 4px}
+.mast .sub{font-size:12.5px; color:var(--muted); margin:4px 0 0; max-width:520px}
+.mast .right{display:flex; flex-direction:column; align-items:flex-end; gap:8px}
+.mode-badge{font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.1em; padding:3px 9px; border-radius:20px; text-transform:uppercase}
+.mode-view{background:#E7ECFB; color:#2A3AA5} .mode-admin{background:#FDECEC; color:#B23A38}
+
+button{font-family:inherit; cursor:pointer}
+.btn{border:1px solid var(--rule); background:var(--panel); border-radius:9px; padding:8px 13px; font-size:13px; font-weight:600; color:var(--body); display:inline-flex; align-items:center; gap:6px; transition:transform .1s, box-shadow .1s}
+.btn:hover{transform:translateY(-1px); box-shadow:var(--shadow)}
+.btn.pri{background:var(--brand); color:#fff; border-color:transparent}
+.btn.danger{color:var(--out); border-color:#EDC8C7}
+.btn.sm{padding:5px 9px; font-size:12px; border-radius:7px}
+
+.owners{display:flex; gap:8px; flex-wrap:wrap; margin:20px 0 4px}
+.owner-tab{appearance:none; border:1px solid var(--rule); background:var(--panel); padding:9px 15px; border-radius:11px; display:flex; align-items:center; gap:9px; font-family:"Space Grotesk",sans-serif; font-weight:600; font-size:14px; color:var(--body); transition:transform .12s, box-shadow .12s}
+.owner-tab:hover{transform:translateY(-1px); box-shadow:var(--shadow)}
+.owner-tab .dot{width:9px; height:9px; border-radius:50%}
+.owner-tab .cnt{font-family:"IBM Plex Mono",monospace; font-size:11.5px; color:var(--muted); background:var(--page); border-radius:6px; padding:1px 7px}
+.owner-tab[aria-pressed="true"]{border-color:transparent; color:#fff; box-shadow:var(--shadow)}
+.owner-tab[aria-pressed="true"] .cnt{color:#fff; background:rgba(255,255,255,.22)}
+
+.cert{margin-top:16px; background:var(--panel); border-radius:16px; box-shadow:var(--shadow); display:grid; grid-template-columns:210px 1fr; overflow:hidden; border:1px solid var(--rule)}
+.cert .band{color:#fff; padding:22px 20px; display:flex; flex-direction:column; justify-content:space-between; gap:18px; background:linear-gradient(160deg, var(--band,#3B4CCA), color-mix(in srgb, var(--band,#3B4CCA) 72%, #000))}
+.cert .band .lbl{font-family:"IBM Plex Mono",monospace; font-size:10.5px; letter-spacing:.22em; text-transform:uppercase; opacity:.85}
+.cert .band .who{font-family:"Space Grotesk",sans-serif; font-weight:700; font-size:29px; line-height:1.05; margin-top:6px}
+.cert .band .tag{font-size:12px; opacity:.9; margin-top:4px}
+.cert .band .seal{font-family:"IBM Plex Mono",monospace; font-size:11px; opacity:.9; letter-spacing:.04em}
+.cert .stats{display:grid; grid-template-columns:repeat(4,1fr)}
+.stat{padding:20px 18px; border-left:1px solid var(--rule2)}
+.stat:first-child{border-left:0}
+.stat .k{font-size:11px; color:var(--muted); display:flex; align-items:center; gap:6px}
+.stat .v{font-family:"Space Grotesk",sans-serif; font-weight:700; font-size:23px; color:var(--ink); margin-top:7px; letter-spacing:-.01em}
+.stat .v .cur{font-size:13px; color:var(--faint); font-weight:600; margin-right:1px}
+.stat .note{font-size:11px; color:var(--muted); margin-top:3px}
+.stat.hero .v{color:var(--gold)}
+.pip{width:8px;height:8px;border-radius:50%;display:inline-block}
+.pip.in{background:var(--instock)} .pip.out{background:var(--out)}
+
+.adminbar{display:none; gap:8px; flex-wrap:wrap; align-items:center; margin:16px 0 0; padding:12px 14px; background:#FBF7EC; border:1px solid #EAD9A8; border-radius:12px}
+.adminbar.on{display:flex}
+.adminbar .lbl{font-size:12px; font-weight:700; color:#6B5410; margin-right:2px}
+.adminbar .spacer{flex:1}
+
+.controls{display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin:18px 0 12px}
+.search{flex:1 1 240px; min-width:190px; position:relative}
+.search input{width:100%; border:1px solid var(--rule); background:var(--panel); border-radius:10px; padding:10px 12px 10px 34px; font-size:13.5px; color:var(--ink); font-family:inherit}
+.search input:focus{outline:2px solid var(--brand); border-color:transparent}
+.search svg{position:absolute; left:11px; top:50%; transform:translateY(-50%); color:var(--muted)}
+select{border:1px solid var(--rule); background:var(--panel); border-radius:10px; padding:10px 12px; font-size:13.5px; color:var(--ink); font-family:inherit; cursor:pointer}
+select:focus{outline:2px solid var(--brand); border-color:transparent}
+.toggle{display:flex; align-items:center; gap:7px; font-size:12.5px; color:var(--body); cursor:pointer; user-select:none; padding:9px 4px}
+.toggle input{accent-color:var(--brand); width:15px; height:15px}
+
+.banner{display:flex; gap:10px; align-items:flex-start; background:#FFF8E6; border:1px solid #F1DCA0; color:#6B5410; border-radius:11px; padding:11px 14px; font-size:12.5px; margin-bottom:14px}
+.banner b{color:#5A4400}
+
+.tablecard{background:var(--panel); border:1px solid var(--rule); border-radius:14px; box-shadow:var(--shadow); overflow:hidden}
+.tscroll{overflow-x:auto}
+table{width:100%; border-collapse:collapse; min-width:880px}
+thead th{position:sticky; top:0; background:#F7F9FB; text-align:left; font-size:11px; letter-spacing:.03em; color:var(--muted); font-weight:600; text-transform:uppercase; padding:12px 14px; border-bottom:1px solid var(--rule); white-space:nowrap}
+thead th.num{text-align:right}
+thead th.sortable{cursor:pointer}
+thead th.sortable:hover{color:var(--ink)}
+thead th .arr{opacity:.4; font-size:9px; margin-left:3px}
+thead th[data-active="1"]{color:var(--ink)}
+thead th[data-active="1"] .arr{opacity:1; color:var(--brand)}
+tbody td{padding:11px 14px; border-bottom:1px solid var(--rule2); font-size:13px; vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#FAFBFD}
+.cardname{font-weight:600; color:var(--ink); font-family:"Space Grotesk",sans-serif; font-size:13.5px}
+.cardsub{font-size:11px; color:var(--muted); margin-top:1px}
+td.num{text-align:right}
+.pool-tag{display:inline-block; font-size:11px; font-weight:600; padding:2px 9px; border-radius:20px; white-space:nowrap; background:var(--page); color:var(--body)}
+.pool-1{background:#E7ECFB; color:#2A3AA5}
+.pool-2{background:#E9F5EE; color:#1B7A52}
+.pool-x{background:#F0F1F4; color:#767E8E}
+.status{display:inline-flex; align-items:center; gap:6px; font-weight:600; font-size:12px; white-space:nowrap}
+.status.in{color:var(--instock)} .status.out{color:var(--out)}
+.linkbtn{display:inline-flex; align-items:center; gap:5px; font-size:12px; font-weight:600; color:var(--brand); text-decoration:none; white-space:nowrap; background:none; border:none; padding:0}
+.linkbtn:hover{text-decoration:underline}
+.linkbtn.disabled{color:var(--faint); pointer-events:none}
+.rowact{display:flex; gap:6px}
+.iconbtn{border:1px solid var(--rule); background:#fff; border-radius:7px; width:28px; height:28px; display:inline-flex; align-items:center; justify-content:center; color:var(--muted)}
+.iconbtn:hover{color:var(--ink); box-shadow:var(--shadow)}
+.iconbtn.del:hover{color:var(--out); border-color:#EDC8C7}
+.col-act{display:none}
+.admin .col-act{display:table-cell}
+.empty{padding:48px 20px; text-align:center; color:var(--muted)}
+.empty b{color:var(--ink); font-family:"Space Grotesk",sans-serif}
+tfoot td{padding:13px 14px; background:#F7F9FB; border-top:2px solid var(--rule); font-weight:600; color:var(--ink); font-size:13px}
+tfoot td.num{text-align:right; font-family:"IBM Plex Mono",monospace}
+tfoot .flabel{font-family:"Space Grotesk",sans-serif}
+
+.foot{margin-top:22px; font-size:11.5px; color:var(--muted); line-height:1.8}
+.foot .rule{height:1px; background:var(--rule); margin:0 0 14px}
+
+/* data source */
+.source{display:flex; align-items:center; gap:10px; margin:14px 0 0; padding:9px 13px; background:#EAF3FF; border:1px solid #C7DDF5; border-radius:11px; font-size:12.5px; color:#20486E}
+.source .src-dot{width:8px; height:8px; border-radius:50%; background:#2E7DD1; flex:none}
+.source.err{background:#FDECEC; border-color:#F1C7C6; color:#8A2E2C}
+.source.err .src-dot{background:var(--out)}
+.source.ok .src-dot{background:var(--instock)}
+.source .spacer{flex:1}
+.sheetcfg{display:none; gap:8px; flex-wrap:wrap; align-items:center; margin:10px 0 0; padding:12px 14px; background:#F4F8FC; border:1px solid #D3E3F3; border-radius:12px}
+.sheetcfg.on{display:flex}
+.sheetcfg .lbl{font-size:12px; font-weight:700; color:#20486E; width:100%}
+.sheetcfg input{flex:1; min-width:240px; border:1px solid var(--rule); border-radius:9px; padding:9px 11px; font-size:13px; font-family:inherit; color:var(--ink)}
+.sheetcfg input:focus{outline:2px solid var(--brand); border-color:transparent}
+.sheetcfg .help{flex-basis:100%; font-size:11.5px; color:var(--muted); line-height:1.75}
+.sheetcfg .help b{color:var(--body)}
+
+/* modal */
+.modal-bg{position:fixed; inset:0; background:rgba(20,25,40,.45); display:none; align-items:flex-start; justify-content:center; padding:34px 16px; z-index:50; overflow:auto}
+.modal-bg.on{display:flex}
+.modal{background:var(--panel); border-radius:16px; width:100%; max-width:640px; box-shadow:0 24px 60px rgba(20,25,40,.28); overflow:hidden}
+.modal .mhead{padding:18px 22px; border-bottom:1px solid var(--rule); display:flex; justify-content:space-between; align-items:center}
+.modal .mhead h3{margin:0; font-family:"Space Grotesk",sans-serif; font-size:18px; color:var(--ink)}
+.modal .mbody{padding:20px 22px}
+.grid2{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+.fld{display:flex; flex-direction:column; gap:5px}
+.fld.full{grid-column:1 / -1}
+.fld label{font-size:12px; font-weight:600; color:var(--body)}
+.fld label .req{color:var(--out)}
+.fld input, .fld select{border:1px solid var(--rule); border-radius:9px; padding:9px 11px; font-size:13.5px; color:var(--ink); font-family:inherit}
+.fld input:focus, .fld select:focus{outline:2px solid var(--brand); border-color:transparent}
+.fld .hint{font-size:11px; color:var(--muted)}
+.snkr-row{display:flex; gap:8px; align-items:flex-end}
+.snkr-row .fld{flex:1}
+.mfoot{padding:16px 22px; border-top:1px solid var(--rule); display:flex; justify-content:space-between; align-items:center; gap:10px}
+.mfoot .msg{font-size:12px; color:var(--muted)}
+.mfoot .msg.err{color:var(--out)} .mfoot .msg.ok{color:var(--instock)}
+.mclose{border:none; background:none; font-size:20px; color:var(--muted); line-height:1}
+input[type=file]{display:none}
+
+.toast{position:fixed; bottom:22px; left:50%; transform:translateX(-50%) translateY(20px); background:var(--ink); color:#fff; padding:11px 18px; border-radius:10px; font-size:13px; box-shadow:0 10px 30px rgba(0,0,0,.25); opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:60}
+.toast.on{opacity:1; transform:translateX(-50%) translateY(0)}
+
+@media (max-width:720px){
+  .cert{grid-template-columns:1fr}
+  .cert .stats{grid-template-columns:repeat(2,1fr)}
+  .stat:nth-child(1),.stat:nth-child(2){border-bottom:1px solid var(--rule2)}
+  .stat:nth-child(3){border-left:0}
+  .grid2{grid-template-columns:1fr}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="mast">
+    <div>
+      <p class="kicker">MI Possible · 福袋寄存庫存</p>
+      <h1>卡牌庫存與後台</h1>
+      <p class="sub">投資人揀名查看自己嘅寄存卡；管理模式可新增/改價/匯出快照。</p>
+    </div>
+    <div class="right">
+      <span class="mode-badge mode-view" id="modeBadge">檢視模式</span>
+      <button class="btn sm" id="adminBtn">🔑 管理模式</button>
+    </div>
+  </header>
+
+  <div class="source" id="sourceBar" style="display:none">
+    <span class="src-dot"></span>
+    <span id="srcStatus">…</span>
+    <span class="spacer"></span>
+    <button class="btn sm" id="reloadBtn">🔄 重新載入</button>
+  </div>
+
+  <nav class="owners" id="owners" aria-label="揀選擁有人"></nav>
+  <section class="cert" id="cert"></section>
+
+  <div class="adminbar" id="adminbar">
+    <span class="lbl">後台</span>
+    <button class="btn pri sm" id="addBtn">＋ 新增卡牌</button>
+    <button class="btn sm" id="expJson">⬇ 匯出 JSON</button>
+    <label class="btn sm" for="impFile">⬆ 匯入 JSON</label>
+    <input type="file" id="impFile" accept="application/json,.json">
+    <button class="btn sm" id="expSnap">🔒 匯出唯讀快照 HTML</button>
+    <span class="spacer"></span>
+    <button class="btn danger sm" id="resetBtn">↺ 重設為原始資料</button>
+  </div>
+
+  <div class="sheetcfg" id="sheetcfg">
+    <span class="lbl">🔗 連接 Google Sheet（連接後，此表以 Sheet 為準；每次「重新載入」會覆蓋本機改動）</span>
+    <input id="sheetUrl" placeholder="貼上 Google Sheet 網址（建議用「發佈到網路 → CSV」連結）">
+    <button class="btn pri sm" id="saveSheet">連接並載入</button>
+    <button class="btn sm" id="clearSheet">中斷連接</button>
+    <div class="help">
+      <b>設定步驟：</b>①在 Google Sheet：<b>檔案 → 分享 → 發佈到網路</b>，範圍揀你嘅庫存分頁、格式揀 <b>逗號分隔值 (.csv)</b>，複製個連結貼上嚟。<br>
+      <b>欄位標題（第一列）</b>請用：卡名、版本、擁有人、數量、餘下、市場價、借取價、福袋、記錄日期、借取日期、連結（次序可任意；「餘下」= 仲在張數，已出填 0）。<br>
+      <b>私隱：</b>發佈到網路 = 任何攞到該連結嘅人都睇到內容（唔會被搜尋引擎收錄，但唔算完全私密）。若唔想公開，就繼續用「匯入 JSON」手動更新。
+    </div>
+  </div>
+
+  <div class="controls">
+    <label class="search">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.2-3.2"/></svg>
+      <input id="q" type="search" placeholder="搜尋卡名 / 編號…" aria-label="搜尋">
+    </label>
+    <select id="poolSel" aria-label="篩選福袋"></select>
+    <select id="statSel" aria-label="篩選狀態">
+      <option value="">全部狀態</option><option value="in">仲在池中</option><option value="out">已出</option>
+    </select>
+    <label class="toggle"><input type="checkbox" id="dedupe"> 去重（每張卡最新記錄）</label>
+  </div>
+
+  <div class="banner">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex:none;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 8v5"/><circle cx="12" cy="16.5" r="0.5" fill="currentColor"/></svg>
+    <span><b>重覆記錄：</b>部分卡因換手/更新價而有多筆記錄。預設顯示全部、<b>未去重</b>；勾「去重」可睇每張卡最新記錄嘅乾淨快照（會隱藏較早/其他擁有人記錄）。</span>
+  </div>
+
+  <div class="tablecard admin-scope">
+    <div class="tscroll">
+      <table id="tbl">
+        <thead><tr>
+          <th class="sortable" data-k="name">卡名 <span class="arr">▲▼</span></th>
+          <th>版本 / 編號</th>
+          <th>擁有人</th>
+          <th class="num sortable" data-k="qty">數量 <span class="arr">▲▼</span></th>
+          <th class="num">餘下</th>
+          <th class="num sortable" data-k="market">市場價/單 <span class="arr">▲▼</span></th>
+          <th class="num sortable" data-k="borrow">借取價/單 <span class="arr">▲▼</span></th>
+          <th>福袋</th>
+          <th class="sortable" data-k="statusOrder">狀態 <span class="arr">▲▼</span></th>
+          <th class="sortable" data-k="rdate">記錄日期 <span class="arr">▲▼</span></th>
+          <th>參考</th>
+          <th class="col-act">操作</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+        <tfoot id="tfoot"></tfoot>
+      </table>
+    </div>
+    <div class="empty" id="empty" style="display:none"><b>冇符合嘅記錄</b><br>試下清除搜尋或篩選。</div>
+  </div>
+
+  <div class="foot">
+    <div class="rule"></div>
+    「借取價」為 MI Possible 與擁有人議定、入池/派出時應結算之價，代表投資人經濟價值；「市場價」為 SNKRDUNK 參考。仲在=待抽庫存；已出=已抽出通常已結算。<br>
+    後台資料儲存喺你嘅瀏覽器（localStorage）；換機/清快取會失去，請定期「匯出 JSON」備份。要畀投資人睇最新版，用「匯出唯讀快照 HTML」再傳畀佢哋。© MI Possible。
+  </div>
+</div>
+
+<!-- edit modal -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <div class="mhead"><h3 id="mTitle">新增卡牌</h3><button class="mclose" id="mClose">×</button></div>
+    <div class="mbody">
+      <div class="snkr-row" style="margin-bottom:14px">
+        <div class="fld" style="flex:1">
+          <label>SNKRDUNK 網址（貼上自動擷取卡號）</label>
+          <input id="f_link" placeholder="https://snkrdunk.com/en/trading-cards/…">
+          <span class="hint" id="linkHint">貼上該卡頁面網址，或用右邊按鈕搵。</span>
+        </div>
+        <button class="btn sm" id="openSnkr" title="開啟 SNKRDUNK">🔍 查價</button>
+        <button class="btn sm" id="autoPrice" title="實驗性自動帶入市價">⚡ 帶入</button>
+      </div>
+      <div class="grid2">
+        <div class="fld full"><label>卡名 <span class="req">*</span></label><input id="f_name" placeholder="例：Pikachu ex SAR"></div>
+        <div class="fld"><label>版本 / 編號</label><input id="f_ver" placeholder="例：M2a 234/193"></div>
+        <div class="fld"><label>擁有人 <span class="req">*</span></label><input id="f_owner" list="ownerList" placeholder="Lewis / MI Possible / KY"><datalist id="ownerList"></datalist></div>
+        <div class="fld"><label>數量</label><input id="f_qty" type="number" min="0" step="1" value="1"></div>
+        <div class="fld"><label>餘下（仲在張數）</label><input id="f_remain" type="number" min="0" step="1" value="1"><span class="hint">已出張數 = 數量 − 餘下</span></div>
+        <div class="fld"><label>市場價 / 單 (HKD)</label><input id="f_market" type="number" min="0" step="1" value="0"></div>
+        <div class="fld"><label>借取價 / 單 (HKD)</label><input id="f_borrow" type="number" min="0" step="1" value="0"></div>
+        <div class="fld"><label>福袋</label><input id="f_pool" list="poolList" placeholder="第一彈 / 第二彈 / 未入池"><datalist id="poolList"><option>第一彈</option><option>第二彈</option><option>未入池</option></datalist></div>
+        <div class="fld"><label>記錄日期</label><input id="f_rdate" placeholder="2026/7/14"></div>
+        <div class="fld"><label>借取日期</label><input id="f_bdate" placeholder="2026/7/1"></div>
+      </div>
+    </div>
+    <div class="mfoot">
+      <span class="msg" id="mMsg"></span>
+      <div style="display:flex; gap:8px">
+        <button class="btn sm" id="mCancel">取消</button>
+        <button class="btn pri sm" id="mSave">儲存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const FORCE_VIEW = true;                 // exported read-only snapshots set this to true
+const SHEET_URL_BAKED = /*<<SHEET>>*/"https://docs.google.com/spreadsheets/d/e/2PACX-1vQgzD-Obc0Gr6fy-fwGGi1PVz3L_l2E7gfGa_ViIFxMkONx1LgFGqkoH5DbzLilGnYe8Mw6b5_ywMbs/pub?gid=762542083&single=true&output=csv"/*<</SHEET>>*/;   // exported snapshots may bake a live Sheet URL here
+const STORE_KEY = "mi_slabs_v1";
+const SHEET_KEY = "mi_sheet_url_v1";
+const SEED = /*<<DATA>>*/[
+ {"name":"福袋PSA","ver":"日版+美版","qty":19,"remain":4,"market":300,"borrow":300,"owner":"KY","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":""},
+ {"name":"金噴","ver":"日版","qty":1,"remain":0,"market":21322,"borrow":28448,"owner":"Lewis","pool":"","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/704407"},
+ {"name":"Umbreon ex SAR","ver":"SV8a 217/187","qty":1,"remain":0,"market":4459,"borrow":5248,"owner":"Lewis","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/455596"},
+ {"name":"Pikachu ex SAR","ver":"M2a 234/193","qty":1,"remain":0,"market":4071,"borrow":5200,"owner":"Lewis","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730956"},
+ {"name":"Team Rocket's Mewtwo ex SAR","ver":"M2a 237/193","qty":1,"remain":0,"market":2084,"borrow":3040,"owner":"Lewis","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730958"},
+ {"name":"MEGA Charizard X ex MA","ver":"M2a 223/193","qty":1,"remain":1,"market":1105,"borrow":1595,"owner":"Lewis","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/722239"},
+ {"name":"Iono's Bellibolt ex SAR","ver":"M2a 236/193","qty":1,"remain":0,"market":596,"borrow":834,"owner":"Lewis","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730957"},
+ {"name":"Marnie's Grimmsnarl ex SAR","ver":"M2a 243/193","qty":1,"remain":1,"market":606,"borrow":805,"owner":"Lewis","pool":"","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/724997"},
+ {"name":"Steven's Metagross ex SAR","ver":"M2a 245/193","qty":1,"remain":0,"market":669,"borrow":736,"owner":"Lewis","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730963"},
+ {"name":"MEGA Gengar ex MA","ver":"M2a 230/193","qty":1,"remain":1,"market":662,"borrow":861,"owner":"Lewis","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730952"},
+ {"name":"MEGA Eelektross ex SAR","ver":"M2a 235/193","qty":1,"remain":1,"market":339,"borrow":378,"owner":"Lewis","pool":"第二彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/731021"},
+ {"name":"MEGA Diancie ex MA","ver":"M2a 227/193","qty":1,"remain":1,"market":286,"borrow":402,"owner":"Lewis","pool":"第二彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730950"},
+ {"name":"N's Zoroark ex SAR","ver":"M2a 242/193","qty":1,"remain":1,"market":867,"borrow":1151,"owner":"MI Possible","pool":"第一彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730961"},
+ {"name":"Fezandipiti ex SAR","ver":"M2a 244/193","qty":1,"remain":1,"market":412,"borrow":433,"owner":"MI Possible","pool":"第二彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730962"},
+ {"name":"MEGA Froslass ex MA","ver":"M2a 224/193","qty":1,"remain":1,"market":291,"borrow":403,"owner":"Lewis","pool":"","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730948"},
+ {"name":"Iono's Bellibolt ex SAR","ver":"M2a 236/193","qty":1,"remain":1,"market":603,"borrow":603,"owner":"MI Possible","pool":"第二彈","rdate":"2026/7/1","bdate":"2026/7/1","link":"https://snkrdunk.com/en/trading-cards/730957"},
+ {"name":"MEGA Eelektross ex MA","ver":"M2a 225/193","qty":1,"remain":1,"market":306,"borrow":358,"owner":"Lewis","pool":"","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730949"},
+ {"name":"MEGA Diancie ex SAR","ver":"M2a 238/193","qty":1,"remain":1,"market":485,"borrow":630,"owner":"Lewis","pool":"第二彈","rdate":"2026/6/29","bdate":"2026/5/25","link":"https://snkrdunk.com/en/trading-cards/730959"},
+ {"name":"N's Zoroark ex SAR","ver":"M2a 242/193","qty":1,"remain":1,"market":868,"borrow":868,"owner":"Lewis","pool":"第二彈","rdate":"2026/7/1","bdate":"2026/7/1","link":"https://snkrdunk.com/en/trading-cards/730961"},
+ {"name":"Team Rocket's Mewtwo ex SAR","ver":"M2a 237/193","qty":1,"remain":1,"market":1986,"borrow":1986,"owner":"MI Possible","pool":"第二彈","rdate":"2026/7/1","bdate":"2026/7/1","link":"https://snkrdunk.com/en/trading-cards/730958"},
+ {"name":"MEGA Dragonite ex SAR","ver":"M2a 246/193 · MEGA Dream ex","qty":1,"remain":1,"market":2657,"borrow":2700,"owner":"Lewis","pool":"第二彈","rdate":"2026/7/11","bdate":"2026/7/14","link":"https://snkrdunk.com/en/trading-cards/730964"},
+ {"name":"Pikachu ex SAR","ver":"M2a 234/193","qty":1,"remain":1,"market":4027,"borrow":4027,"owner":"MI Possible","pool":"第二彈","rdate":"2026/7/1","bdate":"2026/7/1","link":"https://snkrdunk.com/en/trading-cards/730956"},
+ {"name":"MEGA Dragonite ex MUR","ver":"M2a 250/193","qty":1,"remain":1,"market":4099,"borrow":4362,"owner":"Lewis","pool":"第二彈","rdate":"2026/7/1","bdate":"2026/6/26","link":"https://snkrdunk.com/en/trading-cards/730968"},
+ {"name":"福袋PSA","ver":"日版+美版","qty":4,"remain":1,"market":300,"borrow":300,"owner":"KY","pool":"","rdate":"2026/7/1","bdate":"2026/6/26","link":""},
+ {"name":"Pikachu ex SAR","ver":"SV8 132/106 · Supercharged Breaker","qty":1,"remain":1,"market":4986,"borrow":6013,"owner":"Lewis","pool":"","rdate":"2026/7/11","bdate":"2026/6/26","link":"https://snkrdunk.com/en/trading-cards/408333"},
+ {"name":"Pikachu PROMO","ver":"323/S-P · Precious Collector Box","qty":1,"remain":1,"market":5819,"borrow":5196,"owner":"Lewis","pool":"","rdate":"2026/7/11","bdate":"2026/6/26","link":"https://snkrdunk.com/en/trading-cards/104514"},
+ {"name":"Detective Pikachu PROMO","ver":"SV-P 098","qty":1,"remain":1,"market":3579,"borrow":2722,"owner":"Lewis","pool":"","rdate":"2026/7/11","bdate":"2026/6/26","link":"https://snkrdunk.com/en/trading-cards/135232"},
+ {"name":"Fukuoka's Pikachu P","ver":"SV-P 289 · PC Fukuoka","qty":1,"remain":1,"market":2056,"borrow":2974,"owner":"MI Possible","pool":"","rdate":"2026/7/11","bdate":"2026/6/26","link":"https://snkrdunk.com/en/trading-cards/618447"},
+ {"name":"Pikachu CHR","ver":"S10a 073/071 · Dark Phantasma","qty":1,"remain":1,"market":1188,"borrow":1556,"owner":"MI Possible","pool":"","rdate":"2026/7/11","bdate":"2026/7/11","link":"https://snkrdunk.com/en/trading-cards/96667"},
+ {"name":"Pikachu P","ver":"M-P 020 · McDonald's 2025","qty":1,"remain":1,"market":600,"borrow":759,"owner":"MI Possible","pool":"","rdate":"2026/7/11","bdate":"2026/7/11","link":"https://snkrdunk.com/en/trading-cards/671486"},
+ {"name":"MEGA Gengar ex SAR","ver":"M2a 240/193","qty":1,"remain":1,"market":4678,"borrow":4678,"owner":"MI Possible","pool":"第二彈","rdate":"2026/7/1","bdate":"2026/7/1","link":"https://snkrdunk.com/en/trading-cards/724996"},
+ {"name":"MEGA Gengar ex SAR","ver":"M2a 240/193","qty":1,"remain":1,"market":4632,"borrow":4632,"owner":"Lewis","pool":"","rdate":"2026/7/14","bdate":"2026/7/14","link":"https://snkrdunk.com/en/trading-cards/724996"},
+ {"name":"Pikachu ex SAR","ver":"M2a 234/193","qty":1,"remain":1,"market":4154,"borrow":4154,"owner":"Lewis","pool":"","rdate":"2026/7/14","bdate":"2026/7/14","link":"https://snkrdunk.com/en/trading-cards/730956"}
+]/*<</DATA>>*/;
+
+// ---------- data layer ----------
+function loadData(){
+  if(FORCE_VIEW) return SEED.map(o=>({...o}));
+  try{ const s=localStorage.getItem(STORE_KEY); if(s){ const a=JSON.parse(s); if(Array.isArray(a)&&a.length) return a; } }catch(e){}
+  return SEED.map(o=>({...o}));
+}
+function saveData(){ if(FORCE_VIEW) return; try{ localStorage.setItem(STORE_KEY, JSON.stringify(DATA)); }catch(e){ toast("儲存失敗：瀏覽器可能封鎖了本機儲存"); } }
+let DATA = loadData();
+
+function derive(r,i){
+  r._i = i;
+  const remain = (r.remain===""||r.remain==null)?(r.status==="已出"?0:r.qty):Number(r.remain);
+  r.inQty = Math.max(0, Math.min(Number(r.qty), remain));
+  r.outQty = Number(r.qty) - r.inQty;
+  r.statusOrder = r.inQty>0 ? (r.outQty>0?1:0) : 2;
+  r.rkey = Number(String(r.rdate||"").replace(/\D/g,""))||0;
+  r.market=Number(r.market)||0; r.borrow=Number(r.borrow)||0; r.qty=Number(r.qty)||0;
+  return r;
+}
+function refreshDerived(){ DATA.forEach(derive); }
+refreshDerived();
+
+// ---------- owners / colors ----------
+const OWNER_COLORS={"Lewis":"#2E7DD1","MI Possible":"#D9A400","KY":"#7A5CC4"};
+const PALETTE=["#2AA198","#C0562B","#5C7CFA","#B5179E","#3A9E5D","#8A6D3B"];
+function ownerColor(o){ if(!o) return "#3B4CCA"; if(OWNER_COLORS[o]) return OWNER_COLORS[o];
+  let h=0; for(const c of o) h=(h*31+c.charCodeAt(0))>>>0; return PALETTE[h%PALETTE.length]; }
+function distinctOwners(){ return [...new Set(DATA.map(r=>r.owner).filter(Boolean))]; }
+
+const state={owner:"", q:"", pool:"", stat:"", dedupe:false, sortK:"borrow", sortDir:-1, admin:false};
+const $=s=>document.querySelector(s);
+const fmt=n=>Math.round(n).toLocaleString("en-US");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function ownerRows(o){ return DATA.filter(r=>!o || r.owner===o); }
+function applyDedupe(rows){ if(!state.dedupe) return rows;
+  const best={}; rows.forEach(r=>{const k=r.name+"||"+r.ver; if(!best[k]||r.rkey>best[k].rkey) best[k]=r;}); return Object.values(best); }
+function filtered(){
+  let rows=applyDedupe(ownerRows(state.owner));
+  const q=state.q.trim().toLowerCase();
+  if(q) rows=rows.filter(r=>(r.name+" "+r.ver+" "+r.owner).toLowerCase().includes(q));
+  if(state.pool) rows=rows.filter(r=>(r.pool||"未入池")===state.pool);
+  if(state.stat==="in") rows=rows.filter(r=>r.inQty>0);
+  if(state.stat==="out") rows=rows.filter(r=>r.outQty>0);
+  const dir=state.sortDir,k=state.sortK;
+  return rows.slice().sort((a,b)=>{ let x=a[k],y=b[k];
+    if(k==="name"){x=a.name+a.ver;y=b.name+b.ver;} if(k==="rdate"){x=a.rkey;y=b.rkey;}
+    if(typeof x==="string") return x.localeCompare(y)*dir; return (x-y)*dir; });
+}
+
+function renderOwners(){
+  const el=$("#owners"); el.innerHTML="";
+  const tabs=[{key:"",label:"全部"}, ...distinctOwners().map(o=>({key:o,label:o}))];
+  tabs.forEach(o=>{
+    const rows=ownerRows(o.key); const cnt=rows.reduce((s,r)=>s+r.qty,0); const col=ownerColor(o.key);
+    const b=document.createElement("button");
+    b.className="owner-tab"; b.setAttribute("aria-pressed", state.owner===o.key);
+    if(state.owner===o.key) b.style.background=col;
+    b.innerHTML=`<span class="dot" style="background:${state.owner===o.key?'#fff':col}"></span>${esc(o.label)}<span class="cnt">${cnt}</span>`;
+    b.onclick=()=>{state.owner=o.key; state.pool=""; syncPoolOptions(); renderAll();};
+    el.appendChild(b);
+  });
+}
+function renderCert(){
+  const rows=applyDedupe(ownerRows(state.owner));
+  const inQty=rows.reduce((s,r)=>s+r.inQty,0), outQty=rows.reduce((s,r)=>s+r.outQty,0);
+  const inBorrow=rows.reduce((s,r)=>s+r.inQty*r.borrow,0);
+  const inMarket=rows.reduce((s,r)=>s+r.inQty*r.market,0);
+  const outBorrow=rows.reduce((s,r)=>s+r.outQty*r.borrow,0);
+  const color=ownerColor(state.owner), who=state.owner||"全部擁有人";
+  $("#cert").innerHTML=`
+    <div class="band" style="--band:${color}">
+      <div><div class="lbl">Consignor · 寄存人</div><div class="who">${esc(who)}</div>
+      <div class="tag">${inQty} 張仲在池中 · ${outQty} 張已出</div></div>
+      <div class="seal">MI · POSSIBLE　寄存憑證</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="k"><span class="pip in"></span>仲在張數</div><div class="v">${inQty}</div><div class="note">尚待抽出</div></div>
+      <div class="stat hero"><div class="k">仲在 · 借取總值</div><div class="v"><span class="cur">$</span>${fmt(inBorrow)}</div><div class="note">你目前之經濟價值</div></div>
+      <div class="stat"><div class="k">仲在 · 市場總值</div><div class="v"><span class="cur">$</span>${fmt(inMarket)}</div><div class="note">SNKRDUNK 參考</div></div>
+      <div class="stat"><div class="k"><span class="pip out"></span>已出 · 借取值</div><div class="v"><span class="cur">$</span>${fmt(outBorrow)}</div><div class="note">已抽出/通常已結算</div></div>
+    </div>`;
+}
+function poolTag(p){ if(p==="第一彈")return'<span class="pool-tag pool-1">第一彈</span>';
+  if(p==="第二彈")return'<span class="pool-tag pool-2">第二彈</span>'; return'<span class="pool-tag pool-x">'+(esc(p)||"未入池")+'</span>'; }
+function statusCell(r){ if(r.inQty>0&&r.outQty>0)return`<span class="status in"><span class="pip in"></span>部分 (${r.inQty}/${r.qty})</span>`;
+  if(r.inQty>0)return'<span class="status in"><span class="pip in"></span>仲在</span>'; return'<span class="status out"><span class="pip out"></span>已出</span>'; }
+
+function renderTable(){
+  const rows=filtered(); const tb=$("#tbody"); tb.innerHTML="";
+  $("#empty").style.display=rows.length?"none":"block";
+  rows.forEach(r=>{
+    const link=r.link?`<a class="linkbtn" href="${esc(r.link)}" target="_blank" rel="noopener">SNKRDUNK ↗</a>`:`<span class="linkbtn disabled">—</span>`;
+    const act=`<td class="col-act"><div class="rowact">
+        <button class="iconbtn" title="編輯" onclick="openEdit(${r._i})">✎</button>
+        <button class="iconbtn del" title="刪除" onclick="delRow(${r._i})">🗑</button></div></td>`;
+    const tr=document.createElement("tr");
+    tr.innerHTML=`
+      <td><div class="cardname">${esc(r.name)}</div></td>
+      <td><span class="cardsub">${esc(r.ver)}</span></td>
+      <td><span style="font-size:12.5px;font-weight:600;color:${ownerColor(r.owner)}">${esc(r.owner)}</span></td>
+      <td class="num mono">${r.qty}</td>
+      <td class="num mono">${r.inQty}</td>
+      <td class="num mono">${fmt(r.market)}</td>
+      <td class="num mono" style="color:var(--ink);font-weight:600">${fmt(r.borrow)}</td>
+      <td>${poolTag(r.pool)}</td>
+      <td>${statusCell(r)}</td>
+      <td class="mono" style="color:var(--muted);font-size:12px">${esc(r.rdate)}</td>
+      <td>${link}</td>${act}`;
+    tb.appendChild(tr);
+  });
+  const tMarket=rows.reduce((s,r)=>s+r.qty*r.market,0), tBorrow=rows.reduce((s,r)=>s+r.qty*r.borrow,0);
+  const tQty=rows.reduce((s,r)=>s+r.qty,0), tIn=rows.reduce((s,r)=>s+r.inQty,0);
+  $("#tfoot").innerHTML=rows.length?`<tr>
+      <td class="flabel">合計 · ${rows.length} 筆</td><td></td><td></td>
+      <td class="num">${tQty}</td><td class="num">${tIn}</td>
+      <td class="num">${fmt(tMarket)}</td><td class="num">${fmt(tBorrow)}</td>
+      <td colspan="${state.admin?5:4}" style="font-weight:400;color:var(--muted);font-size:11.5px">市場/借取為單價×數量之加總（依篩選）</td>
+    </tr>`:"";
+  document.querySelectorAll("thead th.sortable").forEach(th=>{
+    const active=th.dataset.k===state.sortK; th.dataset.active=active?1:0;
+    th.querySelector(".arr").textContent=active?(state.sortDir<0?"▼":"▲"):"▲▼"; });
+}
+function syncPoolOptions(){
+  const rows=ownerRows(state.owner); const pools=[...new Set(rows.map(r=>r.pool||"未入池"))];
+  const order=["第一彈","第二彈","未入池"]; pools.sort((a,b)=>(order.indexOf(a)+99)%99-(order.indexOf(b)+99)%99);
+  const sel=$("#poolSel"); sel.innerHTML='<option value="">全部福袋</option>'+pools.map(p=>`<option value="${esc(p)}">${esc(p)}</option>`).join(""); sel.value=state.pool;
+}
+function syncOwnerList(){ $("#ownerList").innerHTML=distinctOwners().map(o=>`<option value="${esc(o)}">`).join(""); }
+function renderAll(){ refreshDerived(); renderOwners(); renderCert(); syncPoolOptions(); syncOwnerList(); renderTable(); }
+
+// ---------- admin ----------
+function setAdmin(on){
+  state.admin=on;
+  document.body.classList.toggle("admin",on);
+  $("#adminbar").classList.toggle("on",on);
+  $("#sheetcfg").classList.toggle("on",on);
+  $("#modeBadge").className="mode-badge "+(on?"mode-admin":"mode-view");
+  $("#modeBadge").textContent=on?"管理模式":"檢視模式";
+  $("#adminBtn").textContent=on?"👁 檢視模式":"🔑 管理模式";
+  renderTable();
+}
+$("#adminBtn").onclick=()=>setAdmin(!state.admin);
+
+let editIndex=-1;
+function openModal(title){ $("#mTitle").textContent=title; $("#mMsg").textContent=""; $("#mMsg").className="msg"; $("#modalBg").classList.add("on"); }
+function closeModal(){ $("#modalBg").classList.remove("on"); }
+function fillForm(r){
+  f_name.value=r.name||""; f_ver.value=r.ver||""; f_owner.value=r.owner||""; f_qty.value=r.qty??1;
+  f_remain.value=(r.remain??r.inQty??1); f_market.value=r.market||0; f_borrow.value=r.borrow||0;
+  f_pool.value=r.pool||""; f_rdate.value=r.rdate||""; f_bdate.value=r.bdate||""; f_link.value=r.link||"";
+  $("#linkHint").textContent=r.link?("卡號：#"+(extractId(r.link)||"—")):"貼上該卡頁面網址，或用右邊按鈕搵。";
+}
+window.openEdit=i=>{ editIndex=i; fillForm(DATA[i]); openModal("編輯卡牌"); };
+window.delRow=i=>{ const r=DATA[i]; if(confirm(`刪除「${r.name} ${r.ver}」？`)){ DATA.splice(i,1); saveData(); renderAll(); toast("已刪除"); } };
+$("#addBtn").onclick=()=>{ editIndex=-1; fillForm({qty:1,remain:1,market:0,borrow:0,rdate:todayStr()}); openModal("新增卡牌"); };
+$("#mClose").onclick=$("#mCancel").onclick=closeModal;
+$("#modalBg").onclick=e=>{ if(e.target===$("#modalBg")) closeModal(); };
+
+$("#mSave").onclick=()=>{
+  const name=f_name.value.trim(), owner=f_owner.value.trim();
+  if(!name){ setMsg("請輸入卡名","err"); return; }
+  if(!owner){ setMsg("請輸入擁有人","err"); return; }
+  const rec={ name, ver:f_ver.value.trim(), owner, qty:Number(f_qty.value)||0, remain:Number(f_remain.value)||0,
+    market:Number(f_market.value)||0, borrow:Number(f_borrow.value)||0, pool:f_pool.value.trim(),
+    rdate:f_rdate.value.trim(), bdate:f_bdate.value.trim(), link:normLink(f_link.value.trim()) };
+  if(rec.remain>rec.qty) rec.remain=rec.qty;
+  if(editIndex>=0) DATA[editIndex]={...DATA[editIndex],...rec}; else DATA.push(rec);
+  saveData(); renderAll(); closeModal(); toast(editIndex>=0?"已更新":"已新增");
+};
+function setMsg(t,c){ const m=$("#mMsg"); m.textContent=t; m.className="msg "+(c||""); }
+
+// ---------- SNKRDUNK helpers ----------
+function extractId(url){ const m=String(url||"").match(/trading-cards\/(\d+)/); return m?m[1]:null; }
+function normLink(url){ const id=extractId(url); return id?`https://snkrdunk.com/en/trading-cards/${id}`:(url||""); }
+f_link.addEventListener("input",()=>{ const id=extractId(f_link.value); $("#linkHint").textContent=id?("卡號：#"+id+"（已擷取）"):"貼上該卡頁面網址，或用右邊按鈕搵。"; });
+$("#openSnkr").onclick=()=>{
+  const id=extractId(f_link.value);
+  if(id){ window.open(`https://snkrdunk.com/en/trading-cards/${id}`,"_blank","noopener"); return; }
+  const kw=encodeURIComponent(((f_name.value||"")+" "+(f_ver.value||"")).trim());
+  if(!kw){ setMsg("請先輸入卡名或貼上網址","err"); return; }
+  window.open(`https://www.google.com/search?q=site:snkrdunk.com+${kw}`,"_blank","noopener");
+};
+$("#autoPrice").onclick=async()=>{
+  const id=extractId(f_link.value);
+  if(!id){ setMsg("需要 SNKRDUNK 網址先可以試自動帶入；請先貼上或按查價","err"); return; }
+  setMsg("嘗試讀取中…（實驗性，可能失敗）","");
+  const target=`https://snkrdunk.com/en/trading-cards/${id}`;
+  const proxies=[u=>`https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+                 u=>`https://corsproxy.io/?url=${encodeURIComponent(u)}`];
+  for(const p of proxies){
+    try{
+      const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),9000);
+      const res=await fetch(p(target),{signal:ctrl.signal}); clearTimeout(t);
+      if(!res.ok) continue;
+      const html=await res.text();
+      const price=extractPriceFromHtml(html);
+      if(price){ f_market.value=price; setMsg(`已帶入市價 $${price}（請核對是否正確）`,"ok"); return; }
+    }catch(e){}
+  }
+  setMsg("自動讀取失敗（CORS / 動態頁面）。已為你可按「查價」開頁手動輸入。","err");
+};
+function extractPriceFromHtml(html){
+  // 1) Next.js structured data
+  let m=html.match(/id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  if(m){ try{ const j=JSON.parse(m[1]); const p=findPrice(j); if(p) return p; }catch(e){} }
+  // 2) JSON-LD offers.price
+  const lds=[...html.matchAll(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/g)];
+  for(const l of lds){ try{ const j=JSON.parse(l[1]); const p=(j.offers&&(j.offers.price||j.offers.lowPrice)); if(p) return Math.round(Number(p)); }catch(e){} }
+  return null;
+}
+function findPrice(obj,depth=0){
+  if(!obj||depth>8) return null;
+  if(typeof obj==="object"){
+    for(const k of Object.keys(obj)){
+      if(/price|lowest|market|recentsold/i.test(k)){ const v=obj[k]; const n=typeof v==="object"?findPrice(v,depth+1):Number(v);
+        if(n && n>10 && n<10000000) return Math.round(n); }
+    }
+    for(const k of Object.keys(obj)){ const r=findPrice(obj[k],depth+1); if(r) return r; }
+  }
+  return null;
+}
+
+// ---------- import / export ----------
+function download(name,text,type){ const b=new Blob([text],{type}); const u=URL.createObjectURL(b);
+  const a=document.createElement("a"); a.href=u; a.download=name; a.click(); setTimeout(()=>URL.revokeObjectURL(u),2000); }
+$("#expJson").onclick=()=>{ const clean=DATA.map(({name,ver,owner,qty,remain,market,borrow,pool,rdate,bdate,link})=>({name,ver,owner,qty,remain,market,borrow,pool,rdate,bdate,link}));
+  download(`MI福袋_卡牌資料_${todayStr("-")}.json`, JSON.stringify(clean,null,2),"application/json"); toast("已匯出 JSON"); };
+$("#impFile").onchange=e=>{ const f=e.target.files[0]; if(!f) return; const rd=new FileReader();
+  rd.onload=()=>{ try{ const a=JSON.parse(rd.result); if(!Array.isArray(a)) throw 0;
+      DATA=a.map(o=>({...o})); saveData(); renderAll(); toast(`已匯入 ${a.length} 筆`); }
+    catch(err){ toast("匯入失敗：檔案格式不正確"); } e.target.value=""; };
+  rd.readAsText(f); };
+$("#expSnap").onclick=()=>{
+  const clean=DATA.map(({name,ver,owner,qty,remain,market,borrow,pool,rdate,bdate,link})=>({name,ver,owner,qty,remain,market,borrow,pool,rdate,bdate,link}));
+  const json=JSON.stringify(clean);
+  const tb=$("#tbody").innerHTML,ow=$("#owners").innerHTML,ce=$("#cert").innerHTML,tf=$("#tfoot").innerHTML;
+  $("#tbody").innerHTML="";$("#owners").innerHTML="";$("#cert").innerHTML="";$("#tfoot").innerHTML="";
+  let html="<!doctype html>\n"+document.documentElement.outerHTML;
+  $("#tbody").innerHTML=tb;$("#owners").innerHTML=ow;$("#cert").innerHTML=ce;$("#tfoot").innerHTML=tf;
+  html=html.replace(/\/\*<<DATA>>\*\/[\s\S]*?\/\*<<\/DATA>>\*\//, "/*<<DATA>>*/"+json+"/*<</DATA>>*/");
+  html=html.replace(/\/\*<<SHEET>>\*\/[\s\S]*?\/\*<<\/SHEET>>\*\//, "/*<<SHEET>>*/"+JSON.stringify(getSheetUrl())+"/*<</SHEET>>*/");
+  html=html.replace(/const FORCE_VIEW = false;/, "const FORCE_VIEW = true;");
+  download(`MI福袋_卡牌庫存_快照_${todayStr("-")}.html`, html, "text/html");
+  toast(getSheetUrl()?"已匯出（會自動連 Sheet 取最新）":"已匯出唯讀快照");
+};
+$("#resetBtn").onclick=()=>{ if(confirm("重設為原始資料？你嘅所有改動將會消失（建議先匯出 JSON）。")){
+  DATA=SEED.map(o=>({...o})); saveData(); renderAll(); toast("已重設"); } };
+
+// ---------- Google Sheet source ----------
+function getSheetUrl(){ if(SHEET_URL_BAKED) return SHEET_URL_BAKED; try{ return localStorage.getItem(SHEET_KEY)||""; }catch(e){ return ""; } }
+function setSheetUrl(u){ try{ if(u) localStorage.setItem(SHEET_KEY,u); else localStorage.removeItem(SHEET_KEY); }catch(e){} }
+function toCsvUrl(u){
+  u=String(u||"").trim(); if(!u) return "";
+  if(/output=csv/i.test(u)) return u;                       // already publish-to-web CSV
+  if(/\/pub(\?|$)/i.test(u)) return u+(u.includes("?")?"&":"?")+"output=csv";
+  const id=(u.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/)||[])[1];   // fall back: build gviz CSV from edit link
+  const gid=(u.match(/[#&?]gid=(\d+)/)||[])[1]||"0";
+  if(id) return `https://docs.google.com/spreadsheets/d/${id}/gviz/tq?tqx=out:csv&gid=${gid}`;
+  return u;
+}
+function parseCSV(text){
+  const rows=[]; let row=[],cur="",q=false;
+  for(let i=0;i<text.length;i++){ const c=text[i];
+    if(q){ if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+    else if(c==='"') q=true;
+    else if(c===",") { row.push(cur); cur=""; }
+    else if(c==="\n"){ row.push(cur); rows.push(row); row=[]; cur=""; }
+    else if(c==="\r"){}
+    else cur+=c;
+  }
+  if(cur.length||row.length){ row.push(cur); rows.push(row); }
+  return rows;
+}
+function fieldOf(h){ h=String(h||"").toLowerCase().trim();
+  if(/(卡名|card ?name|^name$)/.test(h)) return "name";
+  if(/(版本|編號|ver|number|no\.)/.test(h)) return "ver";
+  if(/(擁有人|寄存|owner|consign)/.test(h)) return "owner";
+  if(/(餘下|仲在|remain|left)/.test(h)) return "remain";
+  if(/(數量|張數|qty|quantity)/.test(h)) return "qty";
+  if(/(市場|市價|market)/.test(h)) return "market";
+  if(/(借取|borrow|loan)/.test(h)) return "borrow";
+  if(/(福袋|pool|批)/.test(h)) return "pool";
+  if(/(記錄|record|更新日|rdate)/.test(h)) return "rdate";
+  if(/(借取日|bdate|loan ?date)/.test(h)) return "bdate";
+  if(/(連結|網址|link|url|snkrdunk)/.test(h)) return "link";
+  return null;
+}
+function toNum(v){ return Number(String(v==null?"":v).replace(/[^\d.\-]/g,""))||0; }
+function recordsFromCsv(text){
+  const rows=parseCSV(text).filter(r=>r.some(c=>String(c).trim()!==""));
+  if(!rows.length) return [];
+  const head=rows[0].map(fieldOf);
+  if(!head.includes("name")) throw new Error("搵唔到「卡名」標題列");
+  const out=[];
+  for(let i=1;i<rows.length;i++){ const r=rows[i]; const o={};
+    head.forEach((f,idx)=>{ if(f) o[f]=r[idx]; });
+    if(!o.name||!String(o.name).trim()) continue;
+    out.push({ name:String(o.name).trim(), ver:String(o.ver||"").trim(), owner:String(o.owner||"").trim(),
+      qty:toNum(o.qty)||(o.qty===undefined?1:0),
+      remain:(o.remain===undefined||String(o.remain).trim()==="")?undefined:toNum(o.remain),
+      market:toNum(o.market), borrow:toNum(o.borrow), pool:String(o.pool||"").trim(),
+      rdate:String(o.rdate||"").trim(), bdate:String(o.bdate||"").trim(), link:normLink(String(o.link||"").trim()) });
+  }
+  return out;
+}
+function setSrc(msg,cls){ const b=$("#sourceBar"); b.style.display="flex";
+  b.className="source"+(cls==="err"?" err":cls==="ok"?" ok":""); $("#srcStatus").textContent=msg; }
+function nowTime(){ const d=new Date(); const p=n=>String(n).padStart(2,"0"); return p(d.getHours())+":"+p(d.getMinutes()); }
+async function fetchText(url){
+  const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),13000);
+  try{ const res=await fetch(url,{signal:ctrl.signal,cache:"no-store"}); if(!res.ok) throw new Error("HTTP "+res.status); return await res.text(); }
+  finally{ clearTimeout(t); }
+}
+async function loadFromSheet(url,opt){ opt=opt||{};
+  const csvUrl=toCsvUrl(url); if(!csvUrl) return false;
+  setSrc("由 Google Sheet 載入中…","load");
+  const attempts=[
+    {tag:"", u:csvUrl},
+    {tag:"（經代理）", u:"https://api.allorigins.win/raw?url="+encodeURIComponent(csvUrl)},
+    {tag:"（經代理）", u:"https://corsproxy.io/?url="+encodeURIComponent(csvUrl)},
+    {tag:"（經代理）", u:"https://thingproxy.freeboard.io/fetch/"+csvUrl},
+  ];
+  let lastErr="";
+  for(const a of attempts){
+    try{
+      const text=await fetchText(a.u);
+      if(/^\s*<(!doctype|html)/i.test(text)) throw new Error("讀到網頁而非 CSV（檢查是否已「發佈到網路」）");
+      const recs=recordsFromCsv(text);
+      if(!recs.length) throw new Error("讀到 0 筆（檢查標題列）");
+      DATA=recs; try{ localStorage.setItem(STORE_KEY,JSON.stringify(DATA)); }catch(e){}
+      renderAll(); setSrc(`已由 Google Sheet 載入 · ${recs.length} 筆 · ${nowTime()}${a.tag}`,"ok"); return true;
+    }catch(e){ lastErr=(e&&e.message)||String(e); }
+  }
+  setSrc("Google Sheet 載入失敗："+lastErr+"（改用本機／內建資料）","err");
+  if(!opt.silent) toast("載入失敗："+lastErr);
+  return false;
+}
+function initSource(){
+  const url=getSheetUrl();
+  if($("#sheetUrl")) $("#sheetUrl").value = SHEET_URL_BAKED || (url&&!SHEET_URL_BAKED?url:"");
+  if(url){ $("#sourceBar").style.display="flex"; loadFromSheet(url,{silent:true}); }
+  else { $("#sourceBar").style.display="none"; }
+}
+$("#reloadBtn").onclick=()=>{ const u=getSheetUrl(); if(u) loadFromSheet(u); };
+$("#saveSheet").onclick=()=>{ const u=$("#sheetUrl").value.trim(); if(!u){ toast("請貼上 Sheet 網址"); return; }
+  setSheetUrl(u); $("#sourceBar").style.display="flex"; loadFromSheet(u); };
+$("#clearSheet").onclick=()=>{ setSheetUrl(""); $("#sheetUrl").value=""; $("#sourceBar").style.display="none";
+  DATA=loadData(); renderAll(); toast("已中斷 Sheet 連接，改用本機資料"); };
+
+// ---------- misc ----------
+function todayStr(sep="/"){ const d=new Date(); const p=n=>String(n).padStart(2,"0"); return `2026${sep}${p(d.getMonth()+1)}${sep}${p(d.getDate())}`; }
+let toastT; function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toastT); toastT=setTimeout(()=>el.classList.remove("on"),2200); }
+$("#q").addEventListener("input",e=>{state.q=e.target.value; renderTable();});
+$("#poolSel").addEventListener("change",e=>{state.pool=e.target.value; renderTable();});
+$("#statSel").addEventListener("change",e=>{state.stat=e.target.value; renderTable();});
+$("#dedupe").addEventListener("change",e=>{state.dedupe=e.target.checked; renderCert(); syncPoolOptions(); renderTable();});
+document.querySelectorAll("thead th.sortable").forEach(th=>th.addEventListener("click",()=>{
+  const k=th.dataset.k; if(state.sortK===k) state.sortDir*=-1; else {state.sortK=k; state.sortDir=(k==="name")?1:-1;} renderTable(); }));
+
+// hide admin entry in exported read-only snapshots
+if(FORCE_VIEW){ $("#adminBtn").style.display="none"; }
+renderAll();
+initSource();   // if a Google Sheet is connected (or baked into a snapshot), pull live data
+</script>
+</body>
+</html>
